@@ -102,7 +102,8 @@ def check_config():
         if v != 'y':
             continue
         if k in ('CONFIG_TARGET_MULTI_PROFILE', 'CONFIG_USE_APK') or (
-            k.startswith('CONFIG_PACKAGE_') and FORBIDDEN.match(k.removeprefix('CONFIG_PACKAGE_'))
+            k.startswith('CONFIG_PACKAGE_') and '_INCLUDE_' not in k
+            and FORBIDDEN.match(k.removeprefix('CONFIG_PACKAGE_'))
         ) or (k.startswith('CONFIG_TARGET_mediatek_filogic_DEVICE_') and k != 'CONFIG_TARGET_mediatek_filogic_DEVICE_' + DEVICE):
             failures.append('Unexpected ' + k)
     require(not failures, ' | '.join(failures))

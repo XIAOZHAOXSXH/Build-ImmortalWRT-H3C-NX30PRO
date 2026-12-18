@@ -105,6 +105,23 @@ jobs:
           compression-level: 0
           retention-days: 30
 
+      - name: Keep failed packaging inputs for diagnosis only
+        if: failure() && steps.compile.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unverified-do-not-flash-${{ github.run_attempt }}
+          path: |
+            openwrt/bin/targets/mediatek/filogic/
+            openwrt/.config
+            openwrt/build_dir/target-*/linux-mediatek_filogic/linux-6.6.*/.config
+            openwrt/build_dir/target-*/linux-mediatek_filogic/linux-6.6.*/.vermagic
+            out/firmware/*.txt
+            out/firmware/immortalwrt.commit
+            out/firmware/changes.diff
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 2
+
       - name: Preserve diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

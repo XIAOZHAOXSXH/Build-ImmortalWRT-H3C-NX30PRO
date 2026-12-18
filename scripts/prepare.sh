@@ -30,6 +30,11 @@ while read -r type feed source; do
     [[ $type == src-git && $sha == "${source##*^}" ]]
 done < feeds.conf
 ./scripts/feeds install -a
+# Unlink only unused feed entries in this build tree. PassWall exposes default-y
+# suboptions even when disabled. Four unrelated recipes here cause Kconfig cycles.
+for link in package/feeds/luci/luci-app-passwall package/feeds/packages/{dnsdist,knot-resolver,openappid,snort3}; do
+    if [[ -L "$link" ]]; then unlink "$link"; fi
+done
 
 git apply --check "$top/patches/nx30-pro.patch"
 git apply "$top/patches/nx30-pro.patch"
