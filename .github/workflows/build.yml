@@ -1,5 +1,5 @@
 name: Build NX30 Pro · ImmortalWrt 24.10 · 112M NMBM
-run-name: NX30 Pro 112M · ${{ inputs.default_theme }} · ${{ inputs.immortalwrt_ref || 'openwrt-24.10' }} · run-${{ github.run_number }}
+run-name: NX30 Pro 112M · ${{ inputs.default_theme || 'Vantage' }} · ${{ inputs.immortalwrt_ref || 'openwrt-24.10' }} · run-${{ github.run_number }}
 on:
   workflow_dispatch:
     inputs:
@@ -22,6 +22,9 @@ on:
         type: boolean
         default: false
         required: true
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build.yml']
 
 permissions:
   contents: read
@@ -32,10 +35,11 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[build-release]')
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     env:
-      DEFAULT_THEME: ${{ inputs.default_theme }}
+      DEFAULT_THEME: ${{ inputs.default_theme || 'Vantage' }}
       TZ: UTC
       LC_ALL: C.UTF-8
       REF: ${{ inputs.immortalwrt_ref || 'openwrt-24.10' }}
@@ -73,7 +77,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: openwrt/dl
-          key: dl-24.10-v1-${{ steps.preflight.outputs.core }}-${{ inputs.default_theme }}-${{ hashFiles('.config', 'feeds.lock', 'vantage.commit') }}
+          key: dl-24.10-v1-${{ steps.preflight.outputs.core }}-${{ inputs.default_theme || 'Vantage' }}-${{ hashFiles('.config', 'feeds.lock', 'vantage.commit') }}
           restore-keys: |
             dl-24.10-v1-${{ steps.preflight.outputs.core }}-
             dl-24.10-v1-
@@ -97,7 +101,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nx30-112m-${{ inputs.default_theme }}-firmware
+          name: nx30-112m-${{ inputs.default_theme || 'Vantage' }}-firmware
           path: out/firmware/
           include-hidden-files: true
           if-no-files-found: error
@@ -106,7 +110,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nx30-112m-${{ inputs.default_theme }}-kmods
+          name: nx30-112m-${{ inputs.default_theme || 'Vantage' }}-kmods
           path: out/modules/
           if-no-files-found: error
           compression-level: 0
@@ -149,7 +153,7 @@ jobs:
 
   release:
     needs: build
-    if: inputs.publish_release
+    if: inputs.publish_release || github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -157,12 +161,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: nx30-112m-${{ inputs.default_theme }}-*
+          pattern: nx30-112m-${{ inputs.default_theme || 'Vantage' }}-*
           merge-multiple: true
           path: assets
       - name: Verify and publish this run
         env:
-          DEFAULT_THEME: ${{ inputs.default_theme }}
+          DEFAULT_THEME: ${{ inputs.default_theme || 'Vantage' }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |

@@ -82,7 +82,7 @@ def check_layout():
     for token in (f'#include "{DTS}.dts"', f'compatible = "{BOARD}", "mediatek,mt7981";',
                   'mediatek,nmbm;', 'mediatek,bmt-max-ratio = <1>;',
                   'mediatek,bmt-max-reserved-blocks = <64>;', '/delete-property/ bootargs-append;',
-                  '/delete-property/ rootdisk;', '&ubi {\n\t/delete-node/ volumes;\n\treg = <0x0580000 0x7000000>;\n};'):
+                  '/delete-property/ rootdisk;', '&ubi {\n\treg = <0x0580000 0x7000000>;\n\t/delete-node/ volumes;\n};'):
         exactly(nmbm, token)
     require(nmbm.count('reg =') == 1 and nmbm.count('partition@') == len(DROP), 'Unexpected DTS override')
     for start, _ in DROP.values():

@@ -65,6 +65,10 @@ def verify_fit(fit, dtb):
     ref = output('fdtget', fit, config, 'fdt').split()[0]
     data = output('fdtget', '-t', 'bx', fit, '/images/' + ref, 'data')
     dtb.write_bytes(bytes(int(x, 16) for x in data.split()))
+    verify_dtb(dtb, fit.name)
+
+
+def verify_dtb(dtb, label_for_log):
     require(output('fdtget', '-t', 's', dtb, '/', 'compatible').split()[0] == BOARD, 'Wrong compatible')
     props = output('fdtget', '-p', dtb, '/chosen').split()
     require(not {'bootargs-append', 'rootdisk'}.intersection(props), 'Wrong FIT root boot arguments')
@@ -96,7 +100,7 @@ def verify_fit(fit, dtb):
         if label == 'ubi':
             require(output('fdtget', dtb, node, 'compatible') == 'linux,ubi', 'Missing UBI attach')
             require(not output('fdtget', '-l', dtb, node), 'Unexpected subnodes in UBI')
-    print(f'{fit.name}: DTB verifies NMBM, 5 partitions, 112 MiB UBI and chosen properties')
+    print(f'{label_for_log}: DTB verifies NMBM, 5 partitions, 112 MiB UBI and chosen properties')
 
 
 def verify_root(root, manifest):

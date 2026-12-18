@@ -62,6 +62,7 @@ git apply "$top/patches/nx30-pro.patch"
 git --no-pager diff --no-color | tee "$top/out/firmware/changes.diff"
 git diff --check
 python3 "$top/scripts/check.py" layout
+python3 "$top/scripts/preflight_dts.py"
 sh -n package/base-files/files/bin/config_generate
 sh -n target/linux/mediatek/filogic/base-files/etc/board.d/02_network
 cp -a "$top/files/." files/
