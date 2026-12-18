@@ -18,6 +18,8 @@ Bootstrap 是上游 luci-light 的必需依赖，可用作备用主题。选 Arg
 
 运行标题、Artifact 名称、Release 标题和标签均标明所选主题。固件内用 `uci get luci.main.mediaurlbase` 查看实际选择。
 
+只想验证依赖时可以运行 [Check all themes](../../actions/workflows/check-themes.yml)。它会分别检出源码、应用补丁，验证三种组合的 `make defconfig`、内核选项和首次启动脚本，不编译固件，也不发 Release。
+
 ## 先核对，再刷机
 
 仅适用已确认 **NMBM + immortalwrt-112m** 的多布局 U-Boot。未获取目标机器的实测分区输出，构建通过不表示在你的 NAND 上完成了实刷。不要在原厂、64M、114M、ubootmod、非 NMBM 布局直接使用。先备份整片、BL2、FIP、环境、Factory 校准数据、原厂分区和 LAN/WAN MAC 到机外，保留可用的恢复方式。原厂 YAFFS 区曾有[坏块误标风险报告](https://github.com/hanwckf/immortalwrt-mt798x/issues/112)，遇到新增坏块、NMBM 映射或 UBI attach 报错先停止，不强刷、不整片擦除。
@@ -48,7 +50,7 @@ ip link
 
 ## 构建和复现
 
-源码默认跟踪 [openwrt-24.10](https://github.com/immortalwrt/immortalwrt/tree/openwrt-24.10)，也可填 v24.10.x 正式标签或该分支完整的 40 位提交 SHA。勾选 `publish_release` 才会在手动编译成功后发布。过早的版本缺少启动修复会被拒绝。日常推送不触发固件编译或发布。
+源码默认跟踪 [openwrt-24.10](https://github.com/immortalwrt/immortalwrt/tree/openwrt-24.10)，也可填 v24.10.x 正式标签或该分支完整的 40 位提交 SHA。勾选 `publish_release` 才会在手动编译成功后发布。缺少 NMBM 启动修复的早期版本会被拒绝。日常推送不触发固件编译或发布。
 
 * 四个官方 feed 固定在 [feeds.lock](feeds.lock)，并复核实际 SHA。选用 Vantage 时另由 [vantage.commit](vantage.commit) 锁定，只从该版本提取 luci-theme-vantage 子目录，不改动路由器的软件源。源码提交记录在 immortalwrt.commit，构建仓库提交在 builder.commit。重建时使用同一仓库版本、源码 SHA 和主题选项。Ubuntu 镜像、系统包和自动生成的签名密钥可变化，不承诺逐字节相同。
 * 严格应用补丁并输出完整 git diff。根据所选主题生成 .config 和首次启动脚本，make defconfig 后逐项检查模板、主题、内核 Kconfig 合并结果。缓存 dl，校验下载后并行编译，失败在同一步自动单线程输出详细日志。

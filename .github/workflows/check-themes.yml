@@ -1,9 +1,6 @@
 name: Check all themes · 配置检查（不编译）
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/check-themes.yml']
 
 permissions:
   contents: read
