@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs before S15zram. Keep the upstream adaptive size (half of MemTotal).
+[ -x /etc/init.d/zram ] || exit 1
+/etc/init.d/zram enable || exit 1
+exit 0
