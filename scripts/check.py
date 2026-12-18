@@ -16,7 +16,7 @@ PARTS = {
 }
 DROP = {'pdt_data': (0x4580000, 0x600000), 'pdt_data_1': (0x4b80000, 0x600000),
         'exp': (0x5180000, 0x100000), 'plugin': (0x5280000, 0x2580000)}
-FORBIDDEN = re.compile(r'^(?:luci-(?:app|i18n)-)?(?:docker|containerd|passwall|openclash|homeproxy|nikki|mihomo|sing-box|xray|shadowsocks|ssr-plus|luci-theme-argon|kmod-mt_wifi|mtwifi|apk-mbedtls|apk-openssl)')
+FORBIDDEN = re.compile(r'^(?:luci-(?:app|i18n)-)?(?:docker|containerd|passwall|openclash|homeproxy|nikki|mihomo|sing-box|xray|shadowsocks|ssr-plus|luci-app-argon-config|kmod-mt_wifi|mtwifi|apk-mbedtls|apk-openssl)')
 MODULES = ('kmod-tun', 'kmod-dummy', 'kmod-inet-diag', 'kmod-nft-socket', 'kmod-nft-tproxy')
 
 

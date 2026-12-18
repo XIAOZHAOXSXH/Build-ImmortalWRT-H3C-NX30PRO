@@ -42,7 +42,13 @@ def verify_ubi(image, kernel, root):
         require(record[16:144].split(b'\0')[0] == name, f'Missing {name} in UBI')
         if index == 2:
             require(record[144] & 1, 'No rootfs_data autoresize')
-    for index, expected in enumerate((kernel, root)):
+    # sysupgrade-tar.sh uses dd conv=sync (zeroes to 1 KiB), ubinize pads
+    # to a LEB with 0xff. Compare every byte of the actual SquashFS payload.
+    require(root[:4] == b'hsqs' and len(root) >= 96, 'Missing SquashFS superblock')
+    used, = struct.unpack_from('<Q', root, 40)
+    require(96 <= used <= len(root) and len(root) - used < 1024 and not any(root[used:]),
+            'Invalid sysupgrade SquashFS size or padding')
+    for index, expected in enumerate((kernel, root[:used])):
         blocks = streams[index]
         actual = b''.join(blocks[n] for n in range(len(blocks)))
         require(actual.startswith(expected), f'Factory and sysupgrade disagree on volume {index}')
@@ -112,6 +118,9 @@ def verify_root(root, manifest):
     lan = read('bin/config_generate')
     for token in ('192.168.6.1', '255.255.255.0', "set network.$1.netmask='$netm'"):
         require(token in lan, 'Missing LAN setting ' + token)
+    require('/www/luci-static/argon/css/cascade.css' in inventory, 'Missing Argon theme')
+    require('luci.main.mediaurlbase=/luci-static/argon' in read('etc/uci-defaults/99-zz-nx30-theme'),
+            'Missing Argon default')
     require('Powered By 小赵先生' in read('www/luci-static/resources/view/status/include/09_nx30.js'),
             'Missing LuCI credit')
     require('/etc/init.d/zram enable' in read('etc/uci-defaults/99-zz-nx30-zram'), 'Missing zram default')

@@ -2,7 +2,7 @@
 
 [手动构建](../../actions/workflows/build.yml) · [下载 Release](../../releases) · [精简配置](.config) · [源码补丁](patches/nx30-pro.patch)
 
-适配 MT7981B、128 MiB SPI-NAND、256 MiB RAM，使用官方 `mediatek/filogic` 的 `h3c_magic-nx30-pro-nmbm`。开源 mt76、opkg、fw4、nftables、中文 LuCI。初始 LAN 为 **192.168.6.1/24**，LuCI → 状态 → 概览显示 **Powered By 小赵先生**。
+适配 MT7981B、128 MiB SPI-NAND、256 MiB RAM，使用官方 `mediatek/filogic` 的 `h3c_magic-nx30-pro-nmbm`。开源 mt76、opkg、fw4、nftables、中文 LuCI，默认 **Argon**（官方 LuCI feed）。保留 luci-light 依赖的 Bootstrap 作为备用主题，不装 Argon 配置插件或额外壁纸服务。初始 LAN 为 **192.168.6.1/24**，LuCI → 状态 → 概览显示 **Powered By 小赵先生**。
 
 ## 先核对，再刷机
 
@@ -47,7 +47,7 @@ ip link
 | --- | --- | --- |
 | [HeartSprinkles](https://github.com/HeartSprinkles/nx30pro-112m-build/tree/19cd2aaaa24128347e170f88e82143580184a3de) | chasey-dev/immortalwrt-mt798x-rebase 25.12，新增 -112m | 独立 -112m.dts 省去尾四区，追加 114688k 设备，闭源 mt_wifi、FIT/itb。只借鉴清单复查和 MAC 兜底 |
 | [52sanmao](https://github.com/52sanmao/nx30pro-immortalwrt-112m/tree/d6fa267ea2e43df220d943033d8c758a039787ad) | 官方 v25.12.2，普通 h3c_magic-nx30-pro | Python 修改基础 .dts、删除尾四区，原设备 65536k 改 114688k。借鉴定向修改和失败退出 |
-| [parkes-mimir](https://github.com/parkes-mimir/nx30pro-112m-build/tree/1d16b891f0023a2340b189c5257ca80c7ecde70d) | 官方 openwrt-24.10，新增 -112m | 单独 -112m.dts 继承 -nmbm.dts，覆盖 &ubi 并删除四区，追加 114688k 设备。沿用 NMBM、mt76 和 UBI 方案，去掉 Nikki、Argon、壁纸和额外 feed |
+| [parkes-mimir](https://github.com/parkes-mimir/nx30pro-112m-build/tree/1d16b891f0023a2340b189c5257ca80c7ecde70d) | 官方 openwrt-24.10，新增 -112m | 单独 -112m.dts 继承 -nmbm.dts，覆盖 &ubi 并删除四区，追加 114688k 设备。沿用 NMBM、mt76 和 UBI 方案，保留官方 Argon 主题，去掉 Nikki、主题插件、壁纸和额外 feed |
 
 三个项目都用 mediatek/filogic、起点 0x580000、大小 0x7000000。均未另带 24.10 NMBM 内核修复。本仓库直接改 `target/linux/mediatek/dts/mt7981b-h3c-magic-nx30-pro-nmbm.dts`，继承基础 .dts，仅在 NMBM 变体覆盖 ubi 并删除 pdt_data、pdt_data_1、exp、plugin。只调整 `target/linux/mediatek/image/filogic.mk` 原 NMBM 设备的 IMAGE_SIZE。保留上游 [#1735 修复](https://github.com/immortalwrt/immortalwrt/commit/a24bf67935a7069bc3091a195c0d4f49c24febd6)，去掉继承的 bootargs-append、rootdisk 和 fit volumes，避免错误挂载 /dev/fit0。保留 NMBM、SPI 校准、MTK BMT、UBI 和原 compatible。MAC 从 Factory、U-Boot 环境或 eth1 尝试读取，最终可随机生成，无法保证恢复原 MAC。
 

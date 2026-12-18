@@ -22,7 +22,7 @@ permissions:
 
 concurrency:
   group: nx30-112m-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, '[build-release]') }}
 
 jobs:
   build:
@@ -174,7 +174,7 @@ jobs:
           - 支持 UBI 的多布局 U-Boot 固件升级页选 **$(basename *-squashfs-factory.bin)**。
           - 同布局系统升级选 squashfs-sysupgrade.bin，跨布局切勿保留配置。initramfs-kernel.bin 仅供临时启动。
           - config.full 是最终 .config 的原样副本。kmods.tar.gz 仅供本批内核。请核对 sha256sums 和 kmods.sha256。
-          - 内置 CPython、aiohttp、ctypes、NFQUEUE 和 zram，未预装 cf-radar 客户端。
+          - 默认 Argon，内置 CPython、aiohttp、ctypes、NFQUEUE 和 zram。未预装代理插件或 cf-radar 客户端。
 
           [ImmortalWrt 源码](https://github.com/immortalwrt/immortalwrt/commit/$core) · [构建记录]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID) · [刷机前核对]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/README.md)
           EOF

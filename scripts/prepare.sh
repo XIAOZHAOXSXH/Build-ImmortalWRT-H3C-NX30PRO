@@ -44,7 +44,7 @@ python3 "$top/scripts/check.py" layout
 sh -n package/base-files/files/bin/config_generate
 sh -n target/linux/mediatek/filogic/base-files/etc/board.d/02_network
 cp -a "$top/files/." files/
-chmod 755 files/etc/uci-defaults/99-zz-nx30-zram
+chmod 755 files/etc/uci-defaults/99-zz-nx30-*
 cp "$top/.config" .config
 make defconfig
 python3 "$top/scripts/check.py" config
