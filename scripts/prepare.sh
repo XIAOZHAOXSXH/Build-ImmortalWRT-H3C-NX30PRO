@@ -3,6 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 top=$PWD
 ref=${1:-openwrt-24.10}
+export DEFAULT_THEME=${DEFAULT_THEME:-Vantage}
+case "$DEFAULT_THEME" in
+    Vantage|Argon|Bootstrap) ;;
+    *) echo '::error::Unknown default theme' >&2; exit 1 ;;
+esac
 if ! [[ "$ref" =~ ^(openwrt-24\.10|v24\.10\.[0-9]+|[0-9a-f]{40})$ ]]; then
     echo '::error::Expected openwrt-24.10, v24.10.x or a full 24.10 commit SHA' >&2
     exit 1
@@ -36,19 +41,21 @@ for link in package/feeds/luci/luci-app-passwall package/feeds/packages/{dnsdist
     if [[ -L "$link" ]]; then unlink "$link"; fi
 done
 
-# Import just the pinned theme. No dashboard, telemetry add-ons or extra opkg feed.
-vantage=$(cat "$top/vantage.commit")
-[[ $vantage =~ ^[0-9a-f]{40}$ ]]
-tmp=$(mktemp -d)
-trap 'rm -rf -- "$tmp"' EXIT
-git -C "$tmp" init -q
-git -C "$tmp" fetch --depth=1 --no-tags https://github.com/anothaDev/luci-theme-vantage.git "$vantage"
-[[ $(git -C "$tmp" rev-parse FETCH_HEAD) == "$vantage" ]]
-test ! -e package/luci-theme-vantage
-git -C "$tmp" archive "$vantage" luci-theme-vantage | tar -xf - -C package
-test -s package/luci-theme-vantage/htdocs/luci-static/vantage/vantage.css
-grep -Fx 'LUCI_DEPENDS:=+luci-base' package/luci-theme-vantage/Makefile
-echo "Vantage theme: $vantage"
+if [[ "$DEFAULT_THEME" == Vantage ]]; then
+    # Import just the pinned theme. No dashboard, telemetry add-ons or extra opkg feed.
+    vantage=$(cat "$top/vantage.commit")
+    [[ $vantage =~ ^[0-9a-f]{40}$ ]]
+    tmp=$(mktemp -d)
+    trap 'rm -rf -- "$tmp"' EXIT
+    git -C "$tmp" init -q
+    git -C "$tmp" fetch --depth=1 --no-tags https://github.com/anothaDev/luci-theme-vantage.git "$vantage"
+    [[ $(git -C "$tmp" rev-parse FETCH_HEAD) == "$vantage" ]]
+    test ! -e package/luci-theme-vantage
+    git -C "$tmp" archive "$vantage" luci-theme-vantage | tar -xf - -C package
+    test -s package/luci-theme-vantage/htdocs/luci-static/vantage/vantage.css
+    grep -Fx 'LUCI_DEPENDS:=+luci-base' package/luci-theme-vantage/Makefile
+    echo "Vantage theme: $vantage"
+fi
 
 git apply --check "$top/patches/nx30-pro.patch"
 git apply "$top/patches/nx30-pro.patch"
@@ -59,7 +66,7 @@ sh -n package/base-files/files/bin/config_generate
 sh -n target/linux/mediatek/filogic/base-files/etc/board.d/02_network
 cp -a "$top/files/." files/
 chmod 755 files/etc/uci-defaults/99-zz-nx30-*
-cp "$top/.config" .config
+python3 "$top/scripts/check.py" seed
 make defconfig
 python3 "$top/scripts/check.py" config
 # nft-core defaults NFT_QUEUE to n. Confirm the selected queue packages override it.

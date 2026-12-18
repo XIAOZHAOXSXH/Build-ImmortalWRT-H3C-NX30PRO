@@ -1,5 +1,5 @@
 #!/bin/sh
-# Apply once, after LuCI has registered both themes.
-uci -q set luci.main.mediaurlbase=/luci-static/vantage || exit 1
+# Apply once, after the packaged LuCI themes have registered.
+uci -q set luci.main.mediaurlbase=/luci-static/@THEME@ || exit 1
 uci -q commit luci || exit 1
 exit 0

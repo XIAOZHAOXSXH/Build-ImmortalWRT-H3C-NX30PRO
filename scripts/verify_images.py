@@ -7,7 +7,8 @@ import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
-from check import BOARD, DEVICE, PARTS, MODULES, FORBIDDEN, require, required_packages, check_config, check_layout
+from check import (BOARD, DEVICE, PARTS, MODULES, THEME, THEME_ID, THEME_FILE,
+                   require, required_packages, unexpected, check_config, check_layout)
 
 TARGET = Path('bin/targets/mediatek/filogic')
 PEB = 128 * 1024
@@ -107,7 +108,8 @@ def verify_root(root, manifest):
         # The library Makefile sets ABI_VERSION=1; opkg uses libnetfilter-queue1.
         present = pkg in packages or (pkg == 'libnetfilter-queue' and 'libnetfilter-queue1' in packages)
         require(present, 'Manifest missing ' + pkg)
-    require(not any(FORBIDDEN.match(p) for p in packages), 'Unwanted packages in image')
+    unwanted = sorted(p for p in packages if unexpected(p))
+    require(not unwanted, f'Unwanted packages in image: {unwanted}')
     version = re.search(r'^python3 - (\d+)\.(\d+)', manifest.read_text(), re.M)
     require(version and tuple(map(int, version.groups())) >= (3, 10), 'CPython < 3.10')
     inventory = output('unsquashfs', '-ls', root)
@@ -118,12 +120,16 @@ def verify_root(root, manifest):
     lan = read('bin/config_generate')
     for token in ('192.168.6.1', '255.255.255.0', "set network.$1.netmask='$netm'"):
         require(token in lan, 'Missing LAN setting ' + token)
-    for entry in ('/www/luci-static/vantage/vantage.css', '/www/luci-static/resources/menu-vantage.js',
-                  '/usr/share/ucode/luci/template/themes/vantage/header.ut'):
-        require(entry in inventory, 'Missing Vantage file: ' + entry)
-    require('/www/luci-static/argon/' not in inventory, 'Unexpected Argon files')
-    require('luci.main.mediaurlbase=/luci-static/vantage' in read('etc/uci-defaults/99-zz-nx30-theme'),
-            'Missing Vantage default')
+    css = {'vantage': 'vantage.css', 'argon': 'css/cascade.css', 'bootstrap': 'cascade.css'}
+    for name, stylesheet in css.items():
+        present = f'/www/luci-static/{name}/{stylesheet}' in inventory
+        require(present == (name in ('bootstrap', THEME_ID)), f'Wrong theme files: {name}')
+    if THEME == 'Vantage':
+        for entry in ('/www/luci-static/resources/menu-vantage.js',
+                      '/usr/share/ucode/luci/template/themes/vantage/header.ut'):
+            require(entry in inventory, 'Missing Vantage file: ' + entry)
+    require(f'luci.main.mediaurlbase=/luci-static/{THEME_ID} || exit 1' in read(str(THEME_FILE)),
+            f'Missing {THEME} default')
     require('Powered By 小赵先生' in read('www/luci-static/resources/view/status/include/09_nx30.js'),
             'Missing LuCI credit')
     require('/etc/init.d/zram enable' in read('etc/uci-defaults/99-zz-nx30-zram'), 'Missing zram default')

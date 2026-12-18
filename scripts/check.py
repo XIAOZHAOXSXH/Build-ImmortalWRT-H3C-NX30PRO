@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verification shared by preflight and artifact checks. Run from the source tree."""
+import os
 import re
 import sys
 from pathlib import Path
@@ -16,13 +17,47 @@ PARTS = {
 }
 DROP = {'pdt_data': (0x4580000, 0x600000), 'pdt_data_1': (0x4b80000, 0x600000),
         'exp': (0x5180000, 0x100000), 'plugin': (0x5280000, 0x2580000)}
-FORBIDDEN = re.compile(r'^(?:luci-(?:app|i18n)-)?(?:docker|containerd|passwall|openclash|homeproxy|nikki|mihomo|sing-box|xray|shadowsocks|ssr-plus|luci-theme-argon|luci-app-argon-config|luci-app-vantage|kmod-mt_wifi|mtwifi|apk-mbedtls|apk-openssl)')
+FORBIDDEN = re.compile(r'^(?:luci-(?:app|i18n)-)?(?:docker|containerd|passwall|openclash|homeproxy|nikki|mihomo|sing-box|xray|shadowsocks|ssr-plus|luci-app-argon-config|luci-app-vantage|kmod-mt_wifi|mtwifi|apk-mbedtls|apk-openssl)')
 MODULES = ('kmod-tun', 'kmod-dummy', 'kmod-inet-diag', 'kmod-nft-socket', 'kmod-nft-tproxy')
 
 
 def require(ok, message):
     if not ok:
         raise SystemExit('::error::' + str(message))
+
+
+# Bootstrap is a mandatory dependency of luci-light on this branch.
+THEME = os.environ.get('DEFAULT_THEME', 'Vantage')
+THEMES = {
+    'Vantage': ('luci-theme-vantage', 'luci-i18n-vantage-theme-zh-cn'),
+    'Argon': ('luci-theme-argon',),
+    'Bootstrap': (),
+}
+require(THEME in THEMES, 'DEFAULT_THEME must be Vantage, Argon or Bootstrap')
+THEME_ID = THEME.lower()
+THEME_FILE = Path('etc/uci-defaults/99-zz-nx30-theme')
+
+
+def seed():
+    require(Path.cwd() != HERE and Path('target/linux/mediatek').is_dir(),
+            'Generate the config only from the ImmortalWrt source directory')
+    base = (HERE / '.config').read_text()
+    extra = ''.join(f'CONFIG_PACKAGE_{pkg}=y\n' for pkg in THEMES[THEME])
+    Path('.config').write_text(base + extra)
+    template = (HERE / 'files' / THEME_FILE).read_text()
+    exactly(template, '@THEME@')
+    dest = Path('files') / THEME_FILE
+    dest.write_text(template.replace('@THEME@', THEME_ID))
+    dest.chmod(0o755)
+    print('LuCI default:', THEME, '| added:', ', '.join(THEMES[THEME]) or 'none')
+
+
+def unexpected(pkg):
+    if pkg.startswith('luci-theme-'):
+        return pkg not in ('luci-theme-bootstrap', *THEMES[THEME])
+    if pkg.startswith('luci-i18n-vantage-') and pkg not in THEMES[THEME]:
+        return True
+    return bool(FORBIDDEN.match(pkg))
 
 
 def exactly(text, token):
@@ -89,12 +124,15 @@ def assignments(path):
 
 def required_packages():
     return {k.removeprefix('CONFIG_PACKAGE_') for k, v in assignments(HERE / '.config').items()
-            if k.startswith('CONFIG_PACKAGE_') and v == 'y'}
+            if k.startswith('CONFIG_PACKAGE_') and v == 'y'} | set(THEMES[THEME])
 
 
 def check_config():
     config = assignments('.config')
     want = assignments(HERE / '.config')
+    want.update({'CONFIG_PACKAGE_' + pkg: 'y' for pkg in THEMES[THEME]})
+    script = (Path('files') / THEME_FILE).read_text()
+    exactly(script, f'luci.main.mediaurlbase=/luci-static/{THEME_ID} || exit 1')
     want['CONFIG_TARGET_PROFILE'] = f'"DEVICE_{DEVICE}"'
     failures = [f'{k} needs {v}, got {config.get(k, "missing")}' for k, v in want.items()
                 if config.get(k) != v]
@@ -103,14 +141,16 @@ def check_config():
             continue
         if k in ('CONFIG_TARGET_MULTI_PROFILE', 'CONFIG_USE_APK') or (
             k.startswith('CONFIG_PACKAGE_') and '_INCLUDE_' not in k
-            and FORBIDDEN.match(k.removeprefix('CONFIG_PACKAGE_'))
+            and unexpected(k.removeprefix('CONFIG_PACKAGE_'))
         ) or (k.startswith('CONFIG_TARGET_mediatek_filogic_DEVICE_') and k != 'CONFIG_TARGET_mediatek_filogic_DEVICE_' + DEVICE):
             failures.append('Unexpected ' + k)
     require(not failures, ' | '.join(failures))
+    print('Verified LuCI theme:', THEME)
     print('Verified final .config:', *sorted(required_packages()))
     print('Verified optional offline modules:', *MODULES)
 
 
 if __name__ == '__main__':
-    require(sys.argv[1:] in (['layout'], ['config']), 'usage: check.py layout|config')
-    check_layout() if sys.argv[1] == 'layout' else check_config()
+    commands = {'seed': seed, 'layout': check_layout, 'config': check_config}
+    require(len(sys.argv) == 2 and sys.argv[1] in commands, 'usage: check.py seed|layout|config')
+    commands[sys.argv[1]]()
