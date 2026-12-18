@@ -1,5 +1,5 @@
 #!/bin/sh
 # Apply once, after LuCI has registered both themes.
-uci -q set luci.main.mediaurlbase=/luci-static/argon || exit 1
+uci -q set luci.main.mediaurlbase=/luci-static/vantage || exit 1
 uci -q commit luci || exit 1
 exit 0

@@ -118,9 +118,12 @@ def verify_root(root, manifest):
     lan = read('bin/config_generate')
     for token in ('192.168.6.1', '255.255.255.0', "set network.$1.netmask='$netm'"):
         require(token in lan, 'Missing LAN setting ' + token)
-    require('/www/luci-static/argon/css/cascade.css' in inventory, 'Missing Argon theme')
-    require('luci.main.mediaurlbase=/luci-static/argon' in read('etc/uci-defaults/99-zz-nx30-theme'),
-            'Missing Argon default')
+    for entry in ('/www/luci-static/vantage/vantage.css', '/www/luci-static/resources/menu-vantage.js',
+                  '/usr/share/ucode/luci/template/themes/vantage/header.ut'):
+        require(entry in inventory, 'Missing Vantage file: ' + entry)
+    require('/www/luci-static/argon/' not in inventory, 'Unexpected Argon files')
+    require('luci.main.mediaurlbase=/luci-static/vantage' in read('etc/uci-defaults/99-zz-nx30-theme'),
+            'Missing Vantage default')
     require('Powered By 小赵先生' in read('www/luci-static/resources/view/status/include/09_nx30.js'),
             'Missing LuCI credit')
     require('/etc/init.d/zram enable' in read('etc/uci-defaults/99-zz-nx30-zram'), 'Missing zram default')

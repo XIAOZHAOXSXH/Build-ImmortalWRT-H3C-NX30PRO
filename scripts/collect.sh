@@ -10,7 +10,7 @@ target=bin/targets/mediatek/filogic
 python3 -u "$top/scripts/verify_images.py" | tee "$fw/verification.txt"
 cp .config "$fw/.config"
 cp .config "$fw/config.full"
-cp "$top/feeds.lock" "$fw/"
+cp "$top/feeds.lock" "$top/vantage.commit" "$fw/"
 cp "$target"/*-h3c_magic-nx30-pro-nmbm-*.bin "$target"/*.manifest "$fw/"
 cp "$target/sha256sums" "$fw/sha256sums.upstream"
 for f in "$target"/*.buildinfo "$target"/profiles.json; do

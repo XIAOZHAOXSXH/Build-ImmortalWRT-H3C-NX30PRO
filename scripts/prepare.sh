@@ -36,6 +36,20 @@ for link in package/feeds/luci/luci-app-passwall package/feeds/packages/{dnsdist
     if [[ -L "$link" ]]; then unlink "$link"; fi
 done
 
+# Import just the pinned theme. No dashboard, telemetry add-ons or extra opkg feed.
+vantage=$(cat "$top/vantage.commit")
+[[ $vantage =~ ^[0-9a-f]{40}$ ]]
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+git -C "$tmp" init -q
+git -C "$tmp" fetch --depth=1 --no-tags https://github.com/anothaDev/luci-theme-vantage.git "$vantage"
+[[ $(git -C "$tmp" rev-parse FETCH_HEAD) == "$vantage" ]]
+test ! -e package/luci-theme-vantage
+git -C "$tmp" archive "$vantage" luci-theme-vantage | tar -xf - -C package
+test -s package/luci-theme-vantage/htdocs/luci-static/vantage/vantage.css
+grep -Fx 'LUCI_DEPENDS:=+luci-base' package/luci-theme-vantage/Makefile
+echo "Vantage theme: $vantage"
+
 git apply --check "$top/patches/nx30-pro.patch"
 git apply "$top/patches/nx30-pro.patch"
 git --no-pager diff --no-color | tee "$top/out/firmware/changes.diff"

@@ -2,7 +2,7 @@
 
 [手动构建](../../actions/workflows/build.yml) · [下载 Release](../../releases) · [精简配置](.config) · [源码补丁](patches/nx30-pro.patch)
 
-适配 MT7981B、128 MiB SPI-NAND、256 MiB RAM，使用官方 `mediatek/filogic` 的 `h3c_magic-nx30-pro-nmbm`。开源 mt76、opkg、fw4、nftables、中文 LuCI，默认 **Argon**（官方 LuCI feed）。保留 luci-light 依赖的 Bootstrap 作为备用主题，不装 Argon 配置插件或额外壁纸服务。初始 LAN 为 **192.168.6.1/24**，LuCI → 状态 → 概览显示 **Powered By 小赵先生**。
+适配 MT7981B、128 MiB SPI-NAND、256 MiB RAM，使用官方 `mediatek/filogic` 的 `h3c_magic-nx30-pro-nmbm`。开源 mt76、opkg、fw4、nftables、中文 LuCI，默认 **[Vantage v1.3.9](https://github.com/anothaDev/luci-theme-vantage/tree/4dca7bc5b0530abe214e2c14494243b6ca3ad2ad/luci-theme-vantage)** 和简体中文语言包。仅导入主题，保留 luci-light 依赖的 Bootstrap 供恢复。未安装 Argon、Vantage 仪表盘、流量监控、更新插件或代理套件。初始 LAN 为 **192.168.6.1/24**，LuCI → 状态 → 概览显示 **Powered By 小赵先生**。
 
 ## 先核对，再刷机
 
@@ -36,7 +36,7 @@ ip link
 
 打开 Actions，选择 Build NX30 Pro → Run workflow。默认跟踪 [openwrt-24.10](https://github.com/immortalwrt/immortalwrt/tree/openwrt-24.10)，也可填 v24.10.x 正式标签或该分支完整的 40 位提交 SHA。勾选 `publish_release` 才会在手动编译成功后发布。过早的版本缺少启动修复会被拒绝。首次建仓通过指定提交触发一轮发布。
 
-* 四个官方 feed 固定在 [feeds.lock](feeds.lock)，并复核实际 SHA。源码提交记录在 immortalwrt.commit，构建仓库提交在 builder.commit。重建时使用同一仓库版本和源码 SHA。Ubuntu 镜像、系统包和自动生成的签名密钥可变化，不承诺逐字节相同。
+* 四个官方 feed 固定在 [feeds.lock](feeds.lock)，并复核实际 SHA。主题另由 [vantage.commit](vantage.commit) 锁定，只从该版本提取 luci-theme-vantage 子目录，不改动路由器的软件源。源码提交记录在 immortalwrt.commit，构建仓库提交在 builder.commit。重建时使用同一仓库版本和源码 SHA。Ubuntu 镜像、系统包和自动生成的签名密钥可变化，不承诺逐字节相同。
 * 严格应用补丁并输出完整 git diff。make defconfig 后逐项检查模板和内核 Kconfig 合并结果。缓存 dl，校验下载后并行编译，失败在同一步自动单线程输出详细日志。
 * 读取实际 factory 的 UBI 卷表，比对 sysupgrade 内核和根文件系统，检查 rootfs_data 自动扩容、两个 FIT 中的 DTB、内核配置、SquashFS 文件及安装清单。失败不发布。
 * 固件 Artifact 包含隐藏文件 .config。Release 中 config.full 是同一文件的副本。下载同目录全部对应资产后使用 `sha256sum -c sha256sums`、`sha256sum -c kmods.sha256`。sha256sums.upstream 保留上游原清单。
@@ -47,7 +47,7 @@ ip link
 | --- | --- | --- |
 | [HeartSprinkles](https://github.com/HeartSprinkles/nx30pro-112m-build/tree/19cd2aaaa24128347e170f88e82143580184a3de) | chasey-dev/immortalwrt-mt798x-rebase 25.12，新增 -112m | 独立 -112m.dts 省去尾四区，追加 114688k 设备，闭源 mt_wifi、FIT/itb。只借鉴清单复查和 MAC 兜底 |
 | [52sanmao](https://github.com/52sanmao/nx30pro-immortalwrt-112m/tree/d6fa267ea2e43df220d943033d8c758a039787ad) | 官方 v25.12.2，普通 h3c_magic-nx30-pro | Python 修改基础 .dts、删除尾四区，原设备 65536k 改 114688k。借鉴定向修改和失败退出 |
-| [parkes-mimir](https://github.com/parkes-mimir/nx30pro-112m-build/tree/1d16b891f0023a2340b189c5257ca80c7ecde70d) | 官方 openwrt-24.10，新增 -112m | 单独 -112m.dts 继承 -nmbm.dts，覆盖 &ubi 并删除四区，追加 114688k 设备。沿用 NMBM、mt76 和 UBI 方案，保留官方 Argon 主题，去掉 Nikki、主题插件、壁纸和额外 feed |
+| [parkes-mimir](https://github.com/parkes-mimir/nx30pro-112m-build/tree/1d16b891f0023a2340b189c5257ca80c7ecde70d) | 官方 openwrt-24.10，新增 -112m | 单独 -112m.dts 继承 -nmbm.dts，覆盖 &ubi 并删除四区，追加 114688k 设备。沿用 NMBM、mt76 和 UBI 方案，去掉 Nikki、Argon、壁纸和额外 feed |
 
 三个项目都用 mediatek/filogic、起点 0x580000、大小 0x7000000。均未另带 24.10 NMBM 内核修复。本仓库直接改 `target/linux/mediatek/dts/mt7981b-h3c-magic-nx30-pro-nmbm.dts`，继承基础 .dts，仅在 NMBM 变体覆盖 ubi 并删除 pdt_data、pdt_data_1、exp、plugin。只调整 `target/linux/mediatek/image/filogic.mk` 原 NMBM 设备的 IMAGE_SIZE。保留上游 [#1735 修复](https://github.com/immortalwrt/immortalwrt/commit/a24bf67935a7069bc3091a195c0d4f49c24febd6)，去掉继承的 bootargs-append、rootdisk 和 fit volumes，避免错误挂载 /dev/fit0。保留 NMBM、SPI 校准、MTK BMT、UBI 和原 compatible。MAC 从 Factory、U-Boot 环境或 eth1 尝试读取，最终可随机生成，无法保证恢复原 MAC。
 
