@@ -9,6 +9,7 @@ HERE = Path(__file__).resolve().parents[1]
 DEVICE = 'h3c_magic-nx30-pro-nmbm'
 BOARD = 'h3c,magic-nx30-pro-nmbm'
 DTS = 'mt7981b-h3c-magic-nx30-pro'
+EOF_MARKERS = 5
 MTK = Path('target/linux/mediatek')
 PARTS = {
     'BL2': (0, 0x100000), 'u-boot-env': (0x100000, 0x80000),
@@ -93,7 +94,8 @@ def check_layout():
     exactly(mk, f'TARGET_DEVICES += {DEVICE}\n')
     body = mk.split(f'define Device/{DEVICE}\n')[1].split('\nendef')[0]
     for line in ('DEVICE_DTS := ' + DTS + '-nmbm', 'IMAGE_SIZE := 114688k', 'KERNEL_IN_UBI := 1',
-                 'BLOCKSIZE := 128k', 'PAGESIZE := 2048', 'IMAGES += factory.bin',
+                 f'UBINIZE_OPTS := -E {EOF_MARKERS}', 'BLOCKSIZE := 128k', 'PAGESIZE := 2048',
+                 'IMAGES += factory.bin',
                  'IMAGE/factory.bin := append-ubi | check-size $$$$(IMAGE_SIZE)',
                  'IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata'):
         exactly(body, '  ' + line + '\n')

@@ -27,6 +27,7 @@ on:
     paths: ['.github/workflows/build.yml']
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -49,6 +50,7 @@ jobs:
           persist-credentials: false
 
       - name: Free runner space and install prerequisites
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           df -h /
@@ -67,6 +69,7 @@ jobs:
           df -h /
 
       - name: Fetch 24.10, lock feeds, patch, defconfig and check
+        if: github.event_name == 'workflow_dispatch'
         id: preflight
         run: |
           bash scripts/prepare.sh "$REF"
@@ -75,6 +78,7 @@ jobs:
           echo "ImmortalWrt [$(git -C openwrt rev-parse --short HEAD)](https://github.com/immortalwrt/immortalwrt/commit/$(git -C openwrt rev-parse HEAD))" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'workflow_dispatch'
         with:
           path: openwrt/dl
           key: dl-24.10-v1-${{ steps.preflight.outputs.core }}-${{ inputs.default_theme || 'Vantage' }}-${{ hashFiles('.config', 'feeds.lock', 'vantage.commit') }}
@@ -83,16 +87,54 @@ jobs:
             dl-24.10-v1-
 
       - name: Download and verify sources
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -o pipefail
           bash scripts/download.sh 2>&1 | tee download.log
 
       - name: Build with a verbose serial fallback
+        if: github.event_name == 'workflow_dispatch'
         id: compile
         working-directory: openwrt
         run: |
           set -eo pipefail
           (make -j"$(nproc)" || make -j1 V=s) 2>&1 | tee ../build.log
+
+      - name: Restore the pinned run 5 outputs for re-verification
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/17246948742/zip" > "$RUNNER_TEMP/raw.zip"
+          echo "f4c57c3e827f525d04cfc1de04604f6362073140899d7cac75a18838e30b6e6a  $RUNNER_TEMP/raw.zip" | sha256sum -c -
+          unset GH_TOKEN
+          raw="$RUNNER_TEMP/original"
+          unzip -q "$RUNNER_TEMP/raw.zip" -d "$raw"
+          core=24a662bd8309844ccf51aba419de4978f4de3876
+          test "$(cat "$raw/out/firmware/immortalwrt.commit")" = "$core"
+          cmp feeds.lock "$raw/openwrt/bin/targets/mediatek/filogic/feeds.buildinfo"
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends device-tree-compiler squashfs-tools
+          git init -q openwrt
+          git -C openwrt fetch --no-tags --depth=1 https://github.com/immortalwrt/immortalwrt.git "$core"
+          git -C openwrt checkout --detach FETCH_HEAD
+          test "$(git -C openwrt rev-parse HEAD)" = "$core"
+          git -C openwrt apply --check "$PWD/patches/nx30-pro.patch"
+          git -C openwrt apply "$PWD/patches/nx30-pro.patch"
+          git -C openwrt diff --abbrev=10 --no-color | tee "$RUNNER_TEMP/check.diff"
+          cmp "$RUNNER_TEMP/check.diff" "$raw/out/firmware/changes.diff"
+          cp -a files/. openwrt/files/
+          (cd openwrt && python3 ../scripts/check.py layout && python3 ../scripts/preflight_dts.py && python3 ../scripts/check.py seed)
+          cp -a "$raw/openwrt/." openwrt/
+          cmp "$raw/openwrt/.config" openwrt/.config
+          cp -a "$raw/out" .
+          cat > out/firmware/build-origin.txt <<EOF
+          Compiler workflow: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/50317103522
+          Compiler commit: 7879b7c5dfd895a28a38afe5d60cb9a1674cadc5
+          Source artifact: 17246948742 (sha256 f4c57c3e827f525d04cfc1de04604f6362073140899d7cac75a18838e30b6e6a)
+          Verification and packaging commit (builder.commit): $GITHUB_SHA
+          EOF
 
       - name: Verify factory UBI, FIT trees, SquashFS and matching modules
         run: |
@@ -188,6 +230,8 @@ jobs:
           - 同布局系统升级选 squashfs-sysupgrade.bin，跨布局切勿保留配置。initramfs-kernel.bin 仅供临时启动。
           - config.full 是最终 .config 的原样副本。kmods.tar.gz 仅供本批内核。请核对 sha256sums 和 kmods.sha256。
           - 默认 $DEFAULT_THEME 主题（中文 LuCI），内置 CPython、aiohttp、ctypes、NFQUEUE 和 zram。未预装代理插件或 cf-radar 客户端。
+
+          本批次由 [第 5 次构建]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/50317103522) 编译，修复 UBI 尾部 EOF 校验后使用原始镜像复验发布。编译和复验版本见 build-origin.txt。
 
           [ImmortalWrt 源码](https://github.com/immortalwrt/immortalwrt/commit/$core) · [构建记录]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID) · [刷机前核对]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/README.md)
           EOF
