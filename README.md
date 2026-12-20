@@ -54,7 +54,8 @@ ip link
 
 * 四个官方 feed 固定在 [feeds.lock](feeds.lock)，并复核实际 SHA。选用 Vantage 时另由 [vantage.commit](vantage.commit) 锁定，只从该版本提取 luci-theme-vantage 子目录，不改动路由器的软件源。源码提交记录在 immortalwrt.commit，构建仓库提交在 builder.commit。重建时使用同一仓库版本、源码 SHA 和主题选项。Ubuntu 镜像、系统包和自动生成的签名密钥可变化，不承诺逐字节相同。
 * 严格应用补丁并输出完整 git diff。先用 dtc 编译真实分区节点及 NMBM 覆盖段，验证合并后的分区表和启动属性。完整 SoC 设备树随内核构建，再从最终镜像中二次验证。根据所选主题生成 .config 和首次启动脚本，make defconfig 后逐项检查模板、主题、内核 Kconfig 合并结果。缓存 dl，校验下载后并行编译，失败在同一步自动单线程输出详细日志。
-* 读取实际 factory 的 UBI 卷表，比对 sysupgrade 内核和根文件系统，检查 rootfs_data 自动扩容、两个 FIT 中的 DTB、内核配置、SquashFS 文件及安装清单。失败不发布。
+* 读取实际 factory 的两份 UBI 卷表，比对 sysupgrade 内核和根文件系统，检查 rootfs_data 自动扩容、两个 FIT 中的 DTB、内核配置、SquashFS 文件及安装清单。逐个核对离线 kmod 的 SHA-256、内核版本和 vermagic。校验失败时不发布。
+* 该设备保留上游 `UBINIZE_OPTS := -E 5`。按 ImmortalWrt 的 [libubigen 实现](https://github.com/immortalwrt/immortalwrt/blob/24a662bd8309844ccf51aba419de4978f4de3876/tools/mtd-utils/patches/200-libubigen-add-ubigen_write_terminator-function.patch)，只有最后五个擦除块能用 EOF 标记代替 VID 头，EC 头之后必须全为 `0xff`。校验器核对位置、数量、几何参数、CRC 和填充。编译前运行 `python3 scripts/test_ubi.py`，覆盖合法尾块和损坏样本。
 * 固件 Artifact 包含隐藏文件 .config。Release 中 config.full 是同一文件的副本。下载同目录全部对应资产后使用 `sha256sum -c sha256sums`、`sha256sum -c kmods.sha256`。sha256sums.upstream 保留上游原清单。
 
 ## 三份参考的取舍
